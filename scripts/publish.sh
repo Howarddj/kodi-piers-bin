@@ -21,6 +21,10 @@ pkgs=(*.pkg.tar.zst *.pkg.tar.zst.sig)
 gh release upload "$TAG" -R "$GHREPO" --clobber "${pkgs[@]}"
 
 meta=("$NAME".db "$NAME".files "$NAME".db.sig "$NAME".files.sig build-info.txt)
+# .sig files only exist when signing is enabled
+existing=()
+for f in "${meta[@]}"; do [[ -e $f ]] && existing+=("$f"); done
+meta=("${existing[@]}")
 gh release upload "$TAG" -R "$GHREPO" --clobber "${meta[@]}"
 
 # Drop package assets from previous builds.
