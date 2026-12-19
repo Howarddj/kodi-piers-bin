@@ -1,0 +1,104 @@
+name: Build Kodi nightly
+
+on:
+  schedule:
+    # Daily at 03:17 UTC. Every day it checks that the published package still
+    # installs against current Arch; on Saturdays it also rebuilds if Kodi git changed.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild even if nothing changed'
+        type: boolean
+        default: false
+
+concurrency:
+  group: kodi-nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: repo          # release that hosts the pacman repo files
+  REPO_NAME: kodi-nightly    # the [section] name used in pacman.conf
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+      reason: ${{ steps.decide.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decide whether to build
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          FORCE: ${{ inputs.force }}
+          EVENT: ${{ github.event_name }}
+        run: bash scripts/check.sh
+
+      # GitHub disables scheduled workflows after 60 days without repo activity.
+      # Re-enabling the workflow resets that timer (best effort).
+      - name: Keep schedule alive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable build.yml -R "$GITHUB_REPOSITORY" || true
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show why we are building
+        env:
+          REASON: ${{ needs.check.outputs.reason }}
+        run: echo "Building because $REASON"
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          mkdir -p work/ccache work/out
+          df -h /
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: work/ccache
+          key: ccache-${{ github.run_id }}
+          restore-keys: ccache-
+
+      - name: Build in Arch container
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          docker run --rm \
+            -e GPG_PRIVATE_KEY -e REPO_NAME \
+            -v "$PWD:/repo:ro" \
+            -v "$PWD/work/ccache:/ccache" \
+            -v "$PWD/work/out:/out" \
+            archlinux:base-devel bash /repo/scripts/build.sh
+
+      # Saved even when the build fails, so a retry resumes with a warm cache.
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: work/ccache
+          key: ccache-${{ github.run_id }}
+
+      - name: Publish to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish.sh
