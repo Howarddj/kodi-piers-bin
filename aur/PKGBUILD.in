@@ -1,0 +1,27 @@
+# Maintainer: Howarddj
+# Prebuilt Kodi (git master), built by GitHub Actions: https://github.com/@GHREPO@
+# This package only unpacks a prebuilt binary; it does not compile Kodi.
+pkgname=kodi-piers-bin
+pkgver=@PKGVER@
+pkgrel=@PKGREL@
+pkgdesc='Kodi media player (git master), prebuilt binary - replaces kodi and kodi-git'
+arch=(x86_64)
+url='https://github.com/@GHREPO@'
+license=(GPL-2.0-or-later)
+depends=(
+@DEPENDS@
+)
+optdepends=(
+@OPTDEPENDS@
+)
+provides=(kodi "kodi-git=$pkgver" "kodi-common=$pkgver" kodi-x11 kodi-wayland kodi-gbm)
+conflicts=(kodi kodi-git kodi-gles kodi-x11 kodi-wayland kodi-gbm)
+options=(!strip !debug !lto)
+source=("@FILE@::@URL@")
+noextract=("@FILE@")
+sha256sums=('@SHA@')
+
+package() {
+  bsdtar -xpf "$srcdir/@FILE@" -C "$pkgdir" \
+    --exclude='.PKGINFO' --exclude='.MTREE' --exclude='.BUILDINFO'
+}

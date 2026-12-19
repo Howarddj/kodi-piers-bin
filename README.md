@@ -22,6 +22,33 @@ Packages published: `kodi-git`, `kodi-git-eventclients`, `kodi-git-tools-texture
 `kodi-git-dev` (same names as the AUR package, so it is a drop-in replacement).
 Kodi bundles its own FFmpeg, which is why system FFmpeg updates do not break it.
 
+## Install for end users (AUR)
+
+Once the AUR package exists, nobody has to edit any files:
+
+```sh
+paru -S kodi-piers-bin
+```
+
+It conflicts with `kodi` / `kodi-git`, so pacman asks to remove them and installs the
+prebuilt binary (paru just downloads it from GitHub and repackages it, no compiling).
+Later builds arrive through a normal `paru -Syu`.
+
+### One-time AUR setup (maintainer)
+
+1. Create an account at https://aur.archlinux.org.
+2. `ssh-keygen -t ed25519 -f aur_key -N '' -C kodi-piers-bin-ci`, paste `aur_key.pub` into
+   your AUR account (My Account > SSH Public Key).
+3. Add the private key (`aur_key`) as the repo secret `AUR_SSH_PRIVATE_KEY`
+   (Settings > Secrets and variables > Actions).
+4. Run the workflow with **aur_only** ticked. The first push creates the AUR package
+   `kodi-piers-bin`; after that every successful build updates it automatically.
+
+The AUR PKGBUILD is generated from each build (`aur/PKGBUILD.in`), with the dependency
+list copied from the real package.
+
+## Alternative: direct pacman repo
+
 ## Setup (once)
 
 1. Create a **public** GitHub repo (public repos get free Actions minutes and anonymous

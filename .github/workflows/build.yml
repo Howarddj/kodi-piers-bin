@@ -11,6 +11,10 @@ on:
         description: 'Rebuild even if nothing changed'
         type: boolean
         default: false
+      aur_only:
+        description: 'Only update the AUR package from the already-published build'
+        type: boolean
+        default: false
 
 concurrency:
   group: kodi-nightly
@@ -102,3 +106,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish.sh
+
+  # Generates the AUR package (kodi-piers-bin) from the published build and pushes it.
+  # Needs the AUR_SSH_PRIVATE_KEY secret; skipped quietly without it.
+  aur:
+    needs: [check, build]
+    if: always() && !cancelled() && (needs.build.result == 'success' || inputs.aur_only == true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch published package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/out
+          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p 'kodi-git-r*.pkg.tar.zst' -D work/out
+
+      - name: Generate PKGBUILD and .SRCINFO
+        run: |
+          docker run --rm \
+            -e GITHUB_REPOSITORY -e RELEASE_TAG \
+            -v "$PWD:/repo:ro" -v "$PWD/work/out:/out" \
+            archlinux:base-devel bash /repo/scripts/aur-gen.sh
+
+      - name: Push to AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: bash scripts/aur-push.sh
