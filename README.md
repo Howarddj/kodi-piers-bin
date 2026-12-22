@@ -49,6 +49,18 @@ list copied from the real package.
 
 ## Alternative: direct pacman repo
 
+### Undoing the pacman-repo setup
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/Howarddj/kodi-piers-bin/main/uninstall.sh
+chmod +x uninstall.sh
+sudo ./uninstall.sh          # remove the [kodi-nightly] repo, keep the installed Kodi
+sudo ./uninstall.sh --aur    # once kodi-piers-bin is in the AUR: remove the repo and switch to it
+```
+
+`--aur` first checks that the AUR package exists and changes nothing if it doesn't. A backup
+of `pacman.conf` is written next to it.
+
 ## Setup (once)
 
 1. Create a **public** GitHub repo (public repos get free Actions minutes and anonymous
